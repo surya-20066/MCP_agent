@@ -1,0 +1,29 @@
+{
+  "name": "mcp_agent",
+  "version": "1.0.0",
+  "description": "A fully dynamic, multi-page enterprise web application for managing AI Agent operations built on **Databricks**, **Unity Catalog**, **Vector Search**, **Genie SQL Agent**, and **LangGraph**.",
+  "main": "app.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/surya-20066/MCP_agent.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/surya-20066/MCP_agent/issues"
+  },
+  "homepage": "https://github.com/surya-20066/MCP_agent#readme",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.29.0",
+    "dotenv": "^17.4.2",
+    "express": "^5.2.1",
+    "openai": "^6.42.0",
+    "ws": "^8.21.0",
+    "zod": "^4.4.3"
+  }
+}

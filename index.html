@@ -82,6 +82,12 @@
                     <h3 class="font-mono text-[10px] text-text-muted font-bold tracking-widest uppercase mb-3 pl-2 sidebar-label">OPERATIONS</h3>
                     <ul class="space-y-1">
                         <li>
+                            <a href="#/chat" class="sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-lg border-l-2 border-transparent text-text-muted hover:text-white hover:bg-white/5 transition-all">
+                                <span class="material-symbols-outlined text-xl text-primary-bright">forum</span>
+                                <span class="sidebar-text font-medium text-sm text-primary-bright font-bold">Agent Chat</span>
+                            </a>
+                        </li>
+                        <li>
                             <a href="#/dashboard" class="sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-lg border-l-2 border-transparent text-text-muted hover:text-white hover:bg-white/5 transition-all">
                                 <span class="material-symbols-outlined text-xl">dashboard</span>
                                 <span class="sidebar-text font-medium text-sm">Dashboard</span>
@@ -154,6 +160,53 @@
             </div>
         </aside>
         <main class="flex-1 p-6 md:p-8 space-y-8 overflow-y-auto w-full relative">
+            
+            <!-- ================= PAGE: CHAT ================= -->
+            <section id="page-chat" class="page-container h-full flex flex-col hidden">
+                <div class="flex justify-between items-center mb-4 flex-shrink-0">
+                    <div>
+                        <h1 class="font-headline text-2xl font-bold text-white flex items-center gap-2">
+                            <span class="material-symbols-outlined text-primary-bright">forum</span>
+                            Live Agent Interaction
+                        </h1>
+                        <p class="text-xs text-text-muted">Chat with AgentOS. It uses Groq + MCP to execute real tools.</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span id="ws-status-indicator" class="w-2.5 h-2.5 rounded-full bg-error pulse-red"></span>
+                        <span id="ws-status-text" class="text-xs font-mono text-error uppercase font-bold tracking-wider">Disconnected</span>
+                    </div>
+                </div>
+
+                <!-- Chat Messages Area -->
+                <div class="flex-1 glass-panel rounded-xl flex flex-col overflow-hidden border border-primary/20">
+                    <div id="chat-messages" class="flex-1 overflow-y-auto p-6 space-y-6 scroll-smooth">
+                        <div class="flex items-start gap-4">
+                            <div class="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center flex-shrink-0 border border-primary/40">
+                                <span class="material-symbols-outlined text-primary text-sm">smart_toy</span>
+                            </div>
+                            <div class="bg-surface border border-border p-3 rounded-xl rounded-tl-none max-w-[85%] shadow-lg">
+                                <p class="text-white text-sm">Hello! I am AgentOS, connected via Model Context Protocol (MCP). How can I assist you today?</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Chat Input Area -->
+                    <div class="p-4 bg-surface-high/50 border-t border-border">
+                        <div class="relative flex items-end gap-2">
+                            <textarea id="chat-input" rows="1" class="w-full bg-bg border border-border/80 focus:border-primary-bright rounded-lg p-3 pr-12 text-sm text-white resize-none shadow-inner transition-colors" placeholder="Type a message (Enter to send, Shift+Enter for new line)..."></textarea>
+                            <button id="chat-send-btn" class="absolute right-2 bottom-2 p-1.5 bg-primary-bright text-bg rounded hover:bg-primary transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+                                <span class="material-symbols-outlined text-lg">send</span>
+                            </button>
+                        </div>
+                        <div class="flex justify-between items-center mt-2 px-1">
+                            <span class="text-[10px] text-text-muted font-mono" id="chat-typing-indicator"></span>
+                            <span class="text-[9px] text-text-muted/60 font-mono">Powered by Groq LLM + MCP</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================= PAGE 1: DASHBOARD ================= -->
             <section id="page-dashboard" class="page-container space-y-8 hidden">
                 <div class="grid grid-cols-2 lg:grid-cols-4 gap-4" id="kpi-row">
                     <div class="glass-panel p-4 rounded-xl flex flex-col justify-between group hover:border-primary-bright transition-all duration-300 cursor-pointer glow-border">

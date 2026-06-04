@@ -191,6 +191,7 @@ function handleHashRoute() {
     state.activeRoute = hash;
     let pageIdMap = {
         '#/dashboard': 'page-dashboard',
+        '#/chat': 'page-chat',
         '#/agents': 'page-agents',
         '#/tools': 'page-tools',
         '#/workflows': 'page-workflows',
@@ -1746,10 +1747,19 @@ function setSettingsTab(tab) {
     });
     renderSettingsBox();
 }
+function saveGeneralSettings() {
+    const keyInput = document.getElementById('openai-api-key-input');
+    if (keyInput && keyInput.value) {
+        localStorage.setItem('openai_api_key', keyInput.value);
+    }
+    showToast('Platform preferences and API keys updated.', 'success');
+}
+
 function renderSettingsBox() {
     let box = document.getElementById('settings-content-box');
     if (!box) return;
     if (settingsSubTab === 'general') {
+        const savedKey = localStorage.getItem('openai_api_key') || '';
         box.innerHTML = `
             <div class="space-y-5 text-xs font-mono">
                 <h3 class="font-headline font-bold text-white text-base border-b border-border pb-2">GENERAL PLATFORM PREFERENCES</h3>
@@ -1757,6 +1767,10 @@ function renderSettingsBox() {
                     <div>
                         <label class="block text-text-muted font-bold mb-1.5 uppercase">AgentOS Organization Name</label>
                         <input type="text" value="Databricks Enterprise Operations" class="w-full bg-surface border border-border text-white px-3 py-2 rounded-lg" />
+                    </div>
+                    <div>
+                        <label class="block text-text-muted font-bold mb-1.5 uppercase text-primary-bright">OpenAI API Key (For Agent Chat)</label>
+                        <input type="password" id="openai-api-key-input" placeholder="sk-..." value="${savedKey}" class="w-full bg-surface border border-primary-bright/50 text-white px-3 py-2 rounded-lg focus:outline-none focus:border-primary-bright" />
                     </div>
                     <div>
                         <label class="block text-text-muted font-bold mb-1.5 uppercase">Primary Timezone Setting</label>
@@ -1780,7 +1794,7 @@ function renderSettingsBox() {
                         </label>
                     </div>
                 </div>
-                <button onclick="showToast('Platform preferences updated.', 'success')" class="px-5 py-2 bg-primary-bright hover:bg-primary-bright/80 text-bg font-headline font-bold rounded-lg transition-all">SAVE SETTINGS</button>
+                <button onclick="saveGeneralSettings()" class="px-5 py-2 bg-primary-bright hover:bg-primary-bright/80 text-bg font-headline font-bold rounded-lg transition-all">SAVE SETTINGS</button>
             </div>
         `;
     } else if (settingsSubTab === 'apikeys') {
@@ -2756,4 +2770,147 @@ govCells.forEach(c => {
     }
 });
     }, 1000);
+});
+
+// ==========================================
+// REAL-TIME AGENT CHAT & MCP WEBSOCKET LOGIC
+// ==========================================
+
+let chatWs = null;
+
+function connectChatWebSocket() {
+    const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const wsUrl = `${wsProtocol}//${window.location.host}/api/ws`;
+    
+    chatWs = new WebSocket(wsUrl);
+    
+    const statusInd = document.getElementById('ws-status-indicator');
+    const statusText = document.getElementById('ws-status-text');
+    
+    chatWs.onopen = () => {
+        statusInd.className = 'w-2.5 h-2.5 rounded-full bg-tertiary pulse-mint';
+        statusText.className = 'text-xs font-mono text-tertiary uppercase font-bold tracking-wider';
+        statusText.innerText = 'Connected';
+        
+        // Try to auth using key from localStorage
+        const apiKey = localStorage.getItem('openai_api_key');
+        if (apiKey) {
+            chatWs.send(JSON.stringify({ type: 'init', apiKey }));
+        } else {
+            addChatMessage('System', '⚠️ No OpenAI API Key found. Please add your key in the Settings page.', 'system');
+        }
+    };
+    
+    chatWs.onmessage = (event) => {
+        const msg = JSON.parse(event.data);
+        
+        if (msg.type === 'connected') {
+            console.log('WS authenticated successfully.');
+        } else if (msg.type === 'message') {
+            document.getElementById('chat-typing-indicator').innerText = '';
+            addChatMessage('AgentOS', msg.content, 'assistant');
+        } else if (msg.type === 'thinking') {
+            if (msg.status === 'started') {
+                document.getElementById('chat-typing-indicator').innerText = 'Agent is thinking...';
+            } else if (msg.status === 'tool_calls') {
+                document.getElementById('chat-typing-indicator').innerText = `Calling tools: ${msg.calls.map(c => c.function.name).join(', ')}...`;
+            }
+        } else if (msg.type === 'tool_result') {
+            document.getElementById('chat-typing-indicator').innerText = `Tool ${msg.name} returned in ${msg.latency}ms...`;
+            addToolCallCard(msg.name, msg.result, msg.latency);
+            
+            // Add to Dashboard live feed
+            let now = new Date();
+            state.logs.push({
+                time: now.toTimeString().split(' ')[0],
+                agent: 'AgentOS',
+                action: msg.name,
+                status: 'SUCCESS'
+            });
+            if (state.logs.length > 30) state.logs.shift();
+            renderDashboardLogs();
+            
+            // Update KPIs
+            state.kpis.toolCalls++;
+            let callsEl = document.getElementById('kpi-calls');
+            if (callsEl) callsEl.innerText = state.kpis.toolCalls;
+        } else if (msg.type === 'error') {
+            document.getElementById('chat-typing-indicator').innerText = '';
+            addChatMessage('System Error', msg.content, 'error');
+        }
+    };
+    
+    chatWs.onclose = () => {
+        statusInd.className = 'w-2.5 h-2.5 rounded-full bg-error pulse-red';
+        statusText.className = 'text-xs font-mono text-error uppercase font-bold tracking-wider';
+        statusText.innerText = 'Disconnected';
+        setTimeout(connectChatWebSocket, 3000); // Reconnect loop
+    };
+}
+
+function addChatMessage(sender, text, type) {
+    const container = document.getElementById('chat-messages');
+    const div = document.createElement('div');
+    div.className = `flex items-start gap-4 ${type === 'user' ? 'flex-row-reverse' : ''}`;
+    
+    let icon = type === 'user' ? 'person' : (type === 'error' ? 'error' : 'smart_toy');
+    let iconColor = type === 'user' ? 'text-white' : (type === 'error' ? 'text-error' : 'text-primary');
+    let bgCol = type === 'user' ? 'bg-primary-bright/20 border-primary-bright/40' : (type === 'error' ? 'bg-error/20 border-error/40' : 'bg-primary/20 border-primary/40');
+    let bubbleCol = type === 'user' ? 'bg-primary-bright/10 border-primary-bright/30' : (type === 'error' ? 'bg-error/10 border-error/30' : 'bg-surface border-border');
+    
+    div.innerHTML = `
+        <div class="w-8 h-8 rounded-full ${bgCol} flex items-center justify-center flex-shrink-0 border">
+            <span class="material-symbols-outlined ${iconColor} text-sm">${icon}</span>
+        </div>
+        <div class="${bubbleCol} border p-3 rounded-xl ${type === 'user' ? 'rounded-tr-none' : 'rounded-tl-none'} max-w-[85%] shadow-lg">
+            <p class="text-white text-sm font-body whitespace-pre-wrap">${text}</p>
+        </div>
+    `;
+    container.appendChild(div);
+    container.scrollTop = container.scrollHeight;
+}
+
+function addToolCallCard(name, result, latency) {
+    const container = document.getElementById('chat-messages');
+    const div = document.createElement('div');
+    div.className = 'flex items-start gap-4';
+    div.innerHTML = `
+        <div class="w-8 h-8 rounded-full bg-transparent flex items-center justify-center flex-shrink-0"></div>
+        <div class="bg-surface-high/30 border border-tertiary/30 p-2 rounded max-w-[85%] w-full shadow text-[11px] font-mono">
+            <div class="flex justify-between text-text-muted mb-1 border-b border-tertiary/10 pb-1">
+                <span class="text-tertiary font-bold flex items-center gap-1">
+                    <span class="material-symbols-outlined text-[12px]">build</span>
+                    Tool Executed: ${name}
+                </span>
+                <span>${latency}ms</span>
+            </div>
+            <div class="text-text-muted opacity-80 whitespace-pre-wrap truncate hover:whitespace-normal hover:break-all max-h-32 overflow-y-auto cursor-pointer">${result}</div>
+        </div>
+    `;
+    container.appendChild(div);
+    container.scrollTop = container.scrollHeight;
+}
+
+window.addEventListener('load', () => {
+    connectChatWebSocket();
+    
+    const input = document.getElementById('chat-input');
+    const sendBtn = document.getElementById('chat-send-btn');
+    
+    const sendMsg = () => {
+        const text = input.value.trim();
+        if (text && chatWs && chatWs.readyState === WebSocket.OPEN) {
+            addChatMessage('You', text, 'user');
+            chatWs.send(JSON.stringify({ type: 'chat', content: text }));
+            input.value = '';
+        }
+    };
+    
+    sendBtn.addEventListener('click', sendMsg);
+    input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            sendMsg();
+        }
+    });
 });
