@@ -2,6 +2,8 @@
 
 A fully dynamic, multi-page enterprise web application for managing AI Agent operations built on **Databricks**, **Unity Catalog**, **Vector Search**, **Genie SQL Agent**, and **LangGraph**.
 
+Upload an OpenAI API key in the .env file the working of the MCP Agent.
+
 > **Theme**: Dark cyberpunk-enterprise (Datadog × Databricks × Vercel AI SDK)
 
 ![HTML](https://img.shields.io/badge/HTML5-E34F26?style=flat&logo=html5&logoColor=white)
